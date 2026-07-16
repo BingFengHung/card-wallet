@@ -1,0 +1,25 @@
+{
+  "name": "Card Wallet Pro",
+  "short_name": "Card Wallet",
+  "description": "Premium glassmorphic PWA wallet for your barcodes, QR codes, and digital passes.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#08090c",
+  "theme_color": "#08090c",
+  "orientation": "portrait-primary",
+  "categories": ["utilities", "finance"],
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

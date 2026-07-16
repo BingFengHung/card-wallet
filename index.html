@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Card Wallet Pro</title>
+  
+  <!-- SEO & Social Meta -->
+  <meta name="description" content="A premium glassmorphic mobile card wallet for barcodes and QR codes.">
+  <meta name="theme-color" content="#08090c">
+  
+  <!-- PWA Manifest & Icons -->
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="apple-touch-icon" href="icon.svg">
+  
+  <!-- Google Fonts (Outfit) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Custom Styling -->
+  <link rel="stylesheet" href="style.css">
+  
+  <!-- Vendor Scripts (Barcode & QR Code generators, cached by service worker) -->
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+</head>
+<body>
+
+  <!-- Main App Shell -->
+  <div class="app-container">
+    
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg viewBox="0 0 512 512" width="24" height="24">
+            <rect width="512" height="512" rx="128" fill="url(#brandGrad)" />
+            <linearGradient id="brandGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#06b6d4" />
+              <stop offset="100%" stop-color="#8b5cf6" />
+            </linearGradient>
+            <rect x="120" y="160" width="272" height="192" rx="20" fill="none" stroke="#ffffff" stroke-width="32" />
+            <line x1="200" y1="230" x2="312" y2="230" stroke="#ffffff" stroke-width="32" stroke-linecap="round" />
+            <line x1="200" y1="290" x2="270" y2="290" stroke="#ffffff" stroke-width="32" stroke-linecap="round" />
+          </svg>
+        </div>
+        <h1>Card Wallet</h1>
+      </div>
+      
+      <!-- Cache Refresh Button -->
+      <button class="icon-btn btn-refresh" id="btnRefresh" title="Force Reload & Clear Cache" aria-label="Clear Cache and Force Reload">
+        <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+        </svg>
+        <span class="refresh-indicator"></span>
+      </button>
+    </header>
+
+    <!-- Cards Scroll Area -->
+    <main class="cards-section">
+      <div class="section-header">
+        <h2>My Cards</h2>
+        <span class="card-count" id="cardCount">0 cards</span>
+      </div>
+      
+      <!-- Cards List Container -->
+      <div class="cards-grid" id="cardsGrid">
+        <!-- Dynamic loading of cards via JavaScript -->
+        <div class="loading-spinner">
+          <div class="spinner"></div>
+          <p>Loading your secure wallet...</p>
+        </div>
+      </div>
+      
+      <!-- Empty State -->
+      <div class="empty-state hidden" id="emptyState">
+        <div class="empty-icon">
+          <svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.5">
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <line x1="16" y1="2" x2="16" y2="4" />
+            <line x1="8" y1="2" x2="8" y2="4" />
+            <line x1="3" y1="10" x2="21" y2="10" />
+            <circle cx="8" cy="15" r="1.5" />
+            <circle cx="13" cy="15" r="1.5" />
+          </svg>
+        </div>
+        <h3>No cards added yet</h3>
+        <p>Keep your memberships, gym passes, and reward cards in one beautiful place.</p>
+        <button class="btn btn-primary" id="btnEmptyAdd">Add First Card</button>
+      </div>
+    </main>
+
+    <!-- Floating Action Button -->
+    <button class="fab" id="fabAdd" title="Add Card" aria-label="Add Card">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="12" y1="5" x2="12" y2="19"></line>
+        <line x1="5" y1="12" x2="19" y2="12"></line>
+      </svg>
+    </button>
+  </div>
+
+  <!-- Add Card Modal -->
+  <div class="modal-overlay hidden" id="modalAddCard" role="dialog" aria-modal="true" aria-labelledby="addCardTitle">
+    <div class="modal-content glass">
+      <div class="modal-header">
+        <h3 id="addCardTitle">Add New Card</h3>
+        <button class="close-btn" id="btnAddClose" aria-label="Close form">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <form id="formAddCard" class="modal-form">
+        <!-- Title Input -->
+        <div class="form-group">
+          <label for="cardTitle">Card Title</label>
+          <input type="text" id="cardTitle" placeholder="e.g. My Gym Pass, Store Reward" required maxlength="30">
+        </div>
+        
+        <!-- Code Value Input -->
+        <div class="form-group">
+          <label for="cardCode">Barcode / QR Code Number</label>
+          <input type="text" id="cardCode" placeholder="Enter barcode number or code content" required maxlength="100">
+        </div>
+        
+        <!-- Format Dropdown -->
+        <div class="form-group">
+          <label for="cardFormat">Code Format</label>
+          <select id="cardFormat" required>
+            <option value="QR">QR Code</option>
+            <option value="CODE128">Barcode (Code 128 - Letters & Numbers)</option>
+            <option value="CODE39">Barcode (Code 39 - Uppercase & Numbers)</option>
+            <option value="EAN13">Barcode (EAN-13 - 13 Digits only)</option>
+          </select>
+          <small class="form-help" id="formatHelp">QR Codes are perfect for websites and text. Barcodes work best for physical scanners.</small>
+        </div>
+        
+        <!-- Theme Picker -->
+        <div class="form-group">
+          <label>Card Color theme</label>
+          <div class="theme-picker" role="radiogroup" aria-label="Card color theme selection">
+            <!-- Option 1: Cyan-Purple -->
+            <label class="theme-option" style="background: linear-gradient(135deg, #06b6d4, #8b5cf6);">
+              <input type="radio" name="cardTheme" value="aurora" checked>
+              <span class="theme-dot"></span>
+            </label>
+            <!-- Option 2: Green-Teal -->
+            <label class="theme-option" style="background: linear-gradient(135deg, #10b981, #06b6d4);">
+              <input type="radio" name="cardTheme" value="emerald">
+              <span class="theme-dot"></span>
+            </label>
+            <!-- Option 3: Orange-Pink -->
+            <label class="theme-option" style="background: linear-gradient(135deg, #f97316, #ec4899);">
+              <input type="radio" name="cardTheme" value="sunset">
+              <span class="theme-dot"></span>
+            </label>
+            <!-- Option 4: Magenta-Blue -->
+            <label class="theme-option" style="background: linear-gradient(135deg, #d946ef, #3b82f6);">
+              <input type="radio" name="cardTheme" value="cyber">
+              <span class="theme-dot"></span>
+            </label>
+            <!-- Option 5: Red-Orange -->
+            <label class="theme-option" style="background: linear-gradient(135deg, #ef4444, #f97316);">
+              <input type="radio" name="cardTheme" value="lava">
+              <span class="theme-dot"></span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Form Actions -->
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" id="btnAddCancel">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Card</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Detail / Scanning Modal (Full Screen & Scanner Optimization) -->
+  <div class="modal-overlay hidden" id="modalDetail" role="dialog" aria-modal="true" aria-labelledby="detailCardTitle">
+    <!-- Scanner Glow Background effect -->
+    <div class="scanner-laser"></div>
+    
+    <div class="modal-content detail-content glass">
+      
+      <!-- Header with back/close & delete -->
+      <div class="modal-header">
+        <button class="close-btn" id="btnDetailClose" aria-label="Close card">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <line x1="19" y1="12" x2="5" y2="12"></line>
+            <polyline points="12 19 5 12 12 5"></polyline>
+          </svg>
+        </button>
+        <h3 id="detailCardTitle" class="truncate-title">Card Name</h3>
+        <button class="delete-btn" id="btnDeleteCard" aria-label="Delete card">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Detail Card Body -->
+      <div class="detail-body">
+        
+        <!-- Glass card preview -->
+        <div class="card-preview" id="detailCardPreview">
+          <div class="card-glow"></div>
+          <div class="card-inner">
+            <h4 id="detailCardName">Gym Membership</h4>
+            <p id="detailCardFormatText">QR Code</p>
+            <div class="card-chip">
+              <svg viewBox="0 0 100 100" width="32" height="32" fill="none">
+                <rect x="10" y="15" width="80" height="70" rx="10" fill="#3b0764" stroke="#8b5cf6" stroke-width="6" />
+                <path d="M 40 15 L 40 85 M 60 15 L 60 85 M 10 38 L 90 38 M 10 62 L 90 62" stroke="#8b5cf6" stroke-width="4" />
+              </svg>
+            </div>
+            <div class="card-number-display" id="detailCardNumberText">1234-5678-9012</div>
+          </div>
+        </div>
+
+        <!-- Scanning Section (Optimized White Backdrop) -->
+        <div class="scanning-wrapper">
+          <div class="scanning-container shadow-inset">
+            <!-- White canvas wrapper where code is rendered -->
+            <div class="code-container bg-white" id="codeBackdrop">
+              <canvas id="canvasCodeRenderer"></canvas>
+              <!-- Image fallback if needed -->
+              <img id="imgCodeFallback" class="hidden" alt="Dynamic Code QR/Barcode">
+            </div>
+            
+            <p class="scanning-tip">Hold close to the scanner to register code</p>
+          </div>
+        </div>
+
+        <!-- Scanner controls & states -->
+        <div class="scanner-controls">
+          <!-- Wake Lock Status Indicator -->
+          <div class="status-indicator" id="wakeLockStatus">
+            <span class="status-dot pulsing"></span>
+            <span id="wakeLockText">System Wake Lock Active</span>
+          </div>
+
+          <!-- Brightness boost explanation -->
+          <div class="brightness-hint">
+            <span class="hint-icon">🔆</span>
+            <span>Contrast maximized for quick register</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notification Toast -->
+  <div id="toast" class="toast hidden" role="alert" aria-live="polite">
+    <span id="toastMessage">Action completed successfully!</span>
+  </div>
+
+  <script>
+    // Inline script loading checking
+    window.addEventListener('error', function(e) {
+      if (e.target.src && (e.target.src.includes('jsbarcode') || e.target.src.includes('qrcode-generator'))) {
+        console.warn('Network script load failed, dynamic barcode generation fallback triggered.');
+      }
+    }, true);
+  </script>
+</body>
+</html>
